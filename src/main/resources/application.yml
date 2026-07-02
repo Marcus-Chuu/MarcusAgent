@@ -1,12 +1,8 @@
 spring:
   application:
     name: MarcusAgent
-  ai:
-    dashscope:
-      api-key: sk-0b8da75a58134f49acc8219beb838810
-      chat:
-        options:
-          model: qwen-plus
+  profiles:
+    active: local
 
 server:
   port: 8123

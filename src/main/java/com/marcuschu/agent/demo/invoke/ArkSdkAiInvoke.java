@@ -2,19 +2,13 @@ package com.marcuschu.agent.demo.invoke;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.volcengine.ark.runtime.model.responses.item.*;
-        import com.volcengine.ark.runtime.model.responses.request.*;
-        import com.volcengine.ark.runtime.model.responses.response.ResponseObject;
+import com.volcengine.ark.runtime.model.responses.request.*;
+import com.volcengine.ark.runtime.model.responses.response.ResponseObject;
 import com.volcengine.ark.runtime.model.responses.constant.ResponsesConstants;
 import com.volcengine.ark.runtime.model.responses.content.InputContentItemText;
-import com.volcengine.ark.runtime.model.responses.tool.ResponsesTool;
-import com.volcengine.ark.runtime.model.responses.tool.ToolFunction;
-import com.volcengine.ark.runtime.model.responses.tool.ToolWebSearch;
 import com.volcengine.ark.runtime.service.ArkService;
 
-import java.util.Arrays;
-import java.util.List;
 
 public class ArkSdkAiInvoke {
     public static ObjectMapper om = new ObjectMapper();
