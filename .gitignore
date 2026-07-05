@@ -32,3 +32,4 @@ build/
 ### VS Code ###
 .vscode/
 !/src/main/java/com/marcuschu/agent/demo/invoke/TestApiKey.java
+!/src/main/resources/application-local.yml

@@ -18,7 +18,7 @@ public class LoveAppTest {
     private LoveApp loveApp;
 
     @Test
-    void test() {
+    void doChat() {
         String chatId = UUID.randomUUID().toString();
         // 第一轮对话
         String message = "你好，我是 MarcusChu";
@@ -30,11 +30,24 @@ public class LoveAppTest {
         response = loveApp.doChat(message, chatId);
         Assertions.assertNotNull(response);
 
-        // 第二轮对话
+        // 第三轮对话
         message = "我的另一半叫什么来着 ? 我刚刚和你说过的, 帮我回忆一下";
         response = loveApp.doChat(message, chatId);
         Assertions.assertNotNull(response);
     }
+
+
+    @Test
+    void doChatWithReport() {
+        String chatId = UUID.randomUUID().toString();
+        // 第一轮对话
+        String message = "你好，我是 MarcusChu, 如何让另一半更爱我";
+        LoveApp.LoveReport loveReport = loveApp.doChatWithReport(message, chatId);
+        Assertions.assertNotNull(loveReport);
+    }
+
+
+
 
 
 }
