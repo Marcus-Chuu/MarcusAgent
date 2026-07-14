@@ -1,13 +1,17 @@
 package com.marcuschu.agent.adviser;
 
-import lombok.extern.slf4j.Slf4j;
+
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClientRequest;
+import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.*;
-import org.springframework.ai.chat.model.MessageAggregator;
 import reactor.core.publisher.Flux;
 
-@Slf4j
-public class MyLoggerAdvisor implements CallAroundAdvisor, StreamAroundAdvisor {
+public class MyLoggerAdvisor implements CallAdvisor, StreamAdvisor {
+
+    private static final Logger log = LoggerFactory.getLogger(MyLoggerAdvisor.class);
 
     @Override
     public @NonNull String getName() {
@@ -22,20 +26,19 @@ public class MyLoggerAdvisor implements CallAroundAdvisor, StreamAroundAdvisor {
 
 
     @Override
-    public @NonNull AdvisedResponse aroundCall(@NonNull AdvisedRequest advisedRequest, CallAroundAdvisorChain chain) {
-        this.before(advisedRequest);
-        AdvisedResponse advisedResponse = chain.nextAroundCall(advisedRequest);
-        this.observeAfter(advisedResponse);
-        return advisedResponse;
+    public @NonNull ChatClientResponse adviseCall(@NonNull ChatClientRequest request, CallAdvisorChain chain) {
+        this.before(request);
+        ChatClientResponse response = chain.nextCall(request);
+        this.observeAfter(response);
+        return response;
     }
 
 
 
     @Override
-    public @NonNull Flux<AdvisedResponse> aroundStream(@NonNull AdvisedRequest advisedRequest, StreamAroundAdvisorChain chain) {
-        this.before(advisedRequest);
-        Flux<AdvisedResponse> advisedResponses = chain.nextAroundStream(advisedRequest);
-        return (new MessageAggregator()).aggregateAdvisedResponse(advisedResponses, this::observeAfter);
+    public @NonNull Flux<ChatClientResponse> adviseStream(@NonNull ChatClientRequest request, StreamAdvisorChain chain) {
+        this.before(request);
+        return chain.nextStream(request).doOnNext(this::observeAfter);
     }
 
 
@@ -44,18 +47,19 @@ public class MyLoggerAdvisor implements CallAroundAdvisor, StreamAroundAdvisor {
      * 打印请求内容
      * @param request AI 请求
      */
-    private void before(AdvisedRequest request) {
-        log.info("AI Request : {}", request.userText());
+    private void before(ChatClientRequest request) {
+        log.info("AI Request : {}", request.prompt().getUserMessage().getText());
     }
 
 
     /**
      * 打印 AI 输出日志
-     * @param advisedResponse 输出拦截
+     * @param response 输出拦截
      */
-    private void observeAfter(AdvisedResponse advisedResponse) {
-        assert advisedResponse.response() != null;
-        log.info("AI Response: {}", advisedResponse.response().getResult().getOutput().getText());
+    private void observeAfter(ChatClientResponse response) {
+        if (response.chatResponse() != null && response.chatResponse().getResult() != null) {
+            log.info("AI Response: {}", response.chatResponse().getResult().getOutput().getText());
+        }
     }
 
 }

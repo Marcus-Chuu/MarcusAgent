@@ -3,9 +3,37 @@ spring:
     name: MarcusAgent
   profiles:
     active: local
+  ai:
+    dashscope:
+      chat:
+        options:
+          model: qwen-plus
+    ollama:
+      base-url: http://localhost:11434
+      embedding:
+        options:
+          model: nomic-embed-text    # 轻量本地嵌入模型
+    vectorstore:
+      pgvector:
+        index-type: HNSW
+        dimensions: 1024
+        distance-type: COSINE_DISTANCE
+        max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
+    mcp:
+      client:
+        sse:
+          connections:
+            server1:
+              url: http://localhost:8127
+              sse-endpoint: /sse
+#        stdio:
+#          servers-configuration: classpath:mcp-servers.json
+
 logging:
   level:
     org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor: debug
+
+
 
 server:
   port: 8123

@@ -2,16 +2,16 @@ package com.marcuschu.agent.adviser;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClientRequest;
+import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.*;
-import org.springframework.ai.chat.model.MessageAggregator;
 import reactor.core.publisher.Flux;
 
-import java.util.HashMap;
-import java.util.Map;
+public class ReReadingAdvisor implements CallAdvisor, StreamAdvisor {
 
-@Slf4j
-public class ReReadingAdvisor implements CallAroundAdvisor, StreamAroundAdvisor {
-
+    private static final Logger log = LoggerFactory.getLogger(MyLoggerAdvisor.class);
 
     @Override
     public @NonNull String getName() {
@@ -26,35 +26,31 @@ public class ReReadingAdvisor implements CallAroundAdvisor, StreamAroundAdvisor 
 
 
     @Override
-    public @NonNull AdvisedResponse aroundCall(@NonNull AdvisedRequest advisedRequest, CallAroundAdvisorChain chain) {
-        return chain.nextAroundCall(this.before(advisedRequest));
+    public @NonNull ChatClientResponse adviseCall(@NonNull ChatClientRequest request, CallAdvisorChain chain) {
+        return chain.nextCall(this.before(request));
     }
 
 
 
     @Override
-    public @NonNull Flux<AdvisedResponse> aroundStream(@NonNull AdvisedRequest advisedRequest, StreamAroundAdvisorChain chain) {
-        return chain.nextAroundStream(this.before(advisedRequest));
+    public @NonNull Flux<ChatClientResponse> adviseStream(@NonNull ChatClientRequest request, StreamAdvisorChain chain) {
+        return chain.nextStream(this.before(request));
     }
 
 
     /**
      * 重新用户问题
-     * @param advisedRequest 拦截用户请求
+     * @param request 拦截用户请求
      * @return AdvisedRequest
      */
-    private AdvisedRequest before(AdvisedRequest advisedRequest) {
-        Map<String, Object> advisedUserParams = new HashMap<>(advisedRequest.userParams());
-        advisedUserParams.put("re2_input_query", advisedRequest.userText());
-        AdvisedRequest advisedRequestNew = AdvisedRequest.from(advisedRequest)
-                .userText("""
-                        {re2_input_query}
-                        Read the question again: {re2_input_query}
-                        """)
-                .userParams(advisedUserParams)
+    private ChatClientRequest before(ChatClientRequest request) {
+        String input = request.prompt().getUserMessage().getText();
+        ChatClientRequest updated = request.mutate()
+                .prompt(request.prompt().augmentUserMessage(
+                        input + System.lineSeparator() + "Read the question again: " + input))
                 .build();
-        log.info("Re2 AI Request : {}", advisedRequestNew.userParams());
-        return advisedRequestNew;
+        log.info("Re2 AI Request : {}", input);
+        return updated;
     }
 
 }

@@ -1,22 +1,24 @@
 package com.marcuschu.agent.app;
 
 import com.marcuschu.agent.adviser.MyLoggerAdvisor;
-import com.marcuschu.agent.adviser.ReReadingAdvisor;
 import com.marcuschu.agent.chatMemory.FileBasedChatMemory;
-import dev.langchain4j.data.message.UserMessage;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.InMemoryChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
-import static org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor.CHAT_MEMORY_CONVERSATION_ID_KEY;
-import static org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor.CHAT_MEMORY_RETRIEVE_SIZE_KEY;
+import static org.springframework.ai.chat.memory.ChatMemory.CONVERSATION_ID;
 
 @Component
 @Slf4j
@@ -43,14 +45,14 @@ public class LoveApp {
 //    }
 
 
-    public LoveApp(ChatModel dashscopeChatModel) {
+    public LoveApp(@Qualifier("dashScopeChatModel") ChatModel dashscopeChatModel) {
         // 初始化基于文件的对话记忆
         String fileDir = System.getProperty("user.dir") + "/chat-memory";
         ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
         chatClient = ChatClient.builder(dashscopeChatModel)
                 .defaultSystem(SYSTEM_PROMPT)
                 .defaultAdvisors(
-                        new MessageChatMemoryAdvisor(chatMemory)
+                        MessageChatMemoryAdvisor.builder(chatMemory).build()
                 )
                 .build();
     }
@@ -60,8 +62,7 @@ public class LoveApp {
         ChatResponse response = chatClient
                 .prompt()
                 .user(userMessage)
-                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
-                                .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
                 .call()
                 .chatResponse();
         assert response != null;
@@ -90,13 +91,85 @@ public class LoveApp {
                 .prompt()
                 .system(SYSTEM_PROMPT + "每次对话都要生成恋爱报告, 标题为 {用户名}, 内容为建议列表")
                 .user(userMessage)
-                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
-                            .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10)
-                )
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
                 .call()
                 .entity(LoveReport.class);
         log.info("LoveReport: {}", loveReport);
         return loveReport;
+    }
+
+
+    @Resource
+    private VectorStore loveAppVectorStore;
+
+
+    @Resource(name = "localRagAdvisor")
+    private Advisor localRagAdvisor;
+
+    public String doChatWithRag(String message, String chatId) {
+        ChatResponse chatResponse = chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
+                // 开启日志，便于观察效果
+                .advisors(new MyLoggerAdvisor())
+                // 应用知识库问答
+//                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                .advisors(localRagAdvisor)
+                .call()
+                .chatResponse();
+        String content = chatResponse.getResult().getOutput().getText();
+        log.info("content: {}", content);
+        return content;
+    }
+
+
+    @Resource(name = "cloudRagAdvisor")
+    private Advisor loveAppRagCloudAdvisor;
+
+
+    public String doChatWithRagCloud(String message, String chatId) {
+        ChatResponse chatResponse = chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
+                .advisors(new MyLoggerAdvisor())
+                .advisors(loveAppRagCloudAdvisor)
+                .call()
+                .chatResponse();
+        String content = chatResponse.getResult().getOutput().getText();
+        log.info("content: {}", content);
+        return content;
+    }
+
+
+    @Resource
+    private ToolCallbackProvider toolCallbackProvider;
+
+
+    public String doChatWithMcp(String message, String chatId) {
+        ChatResponse chatResponse = chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
+                .advisors(new MyLoggerAdvisor())
+                .toolCallbacks(toolCallbackProvider)
+                .call()
+                .chatResponse();
+        String content = chatResponse.getResult().getOutput().getText();
+        log.info("content: {}", content);
+        return content;
+    }
+
+
+    public Flux<String> doChatByStream(String message, String chatId) {
+        return chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CONVERSATION_ID, chatId))
+                .advisors(new MyLoggerAdvisor())
+                .stream()
+                .content();
     }
 
 
